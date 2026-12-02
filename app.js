@@ -1391,4 +1391,16 @@ applyProjectPayload=async function(data){await applyProjectPayloadBeforeGlobalRe
 $('#fileInput')?.addEventListener('change',()=>setTimeout(()=>void restoreGlobalReferenceLibrary(),0));
 void restoreGlobalReferenceLibrary();
 
+/* FAAS ROUTE ACTIONS VISIBILITY · controles visibles en iPad */
+function syncRouteOrderActions(){
+  const remove=$('#routeRemoveSelected'),undoButton=$('#routeUndo');
+  if(remove)remove.disabled=!routeSelection;
+  if(undoButton)undoButton.disabled=!past.length;
+}
+const updateUIBeforeRouteActions=updateUI;
+updateUI=function(){updateUIBeforeRouteActions();syncRouteOrderActions()};
+$('#routeRemoveSelected')?.addEventListener('click',()=>removeSelectedRouteEntry());
+$('#routeUndo')?.addEventListener('click',()=>undo());
+syncRouteOrderActions();
+
 })();
