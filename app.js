@@ -1394,13 +1394,14 @@ void restoreGlobalReferenceLibrary();
 /* FAAS ROUTE ACTIONS VISIBILITY · controles visibles en iPad */
 function syncRouteOrderActions(){
   const remove=$('#routeRemoveSelected'),undoButton=$('#routeUndo');
-  if(remove)remove.disabled=!routeSelection;
-  if(undoButton)undoButton.disabled=!past.length;
+  if(remove){remove.disabled=false;remove.title=routeSelection?'Eliminar el elemento seleccionado del orden':'Selecciona primero un elemento del orden'}
+  if(undoButton){undoButton.disabled=false;undoButton.title=past.length?'Deshacer la última modificación':'Todavía no hay una modificación para deshacer'}
 }
+function undoFromRouteOrder(){if(!past.length){status('Todavía no hay una modificación para deshacer');return}undo()}
 const updateUIBeforeRouteActions=updateUI;
 updateUI=function(){updateUIBeforeRouteActions();syncRouteOrderActions()};
 $('#routeRemoveSelected')?.addEventListener('click',()=>removeSelectedRouteEntry());
-$('#routeUndo')?.addEventListener('click',()=>undo());
+$('#routeUndo')?.addEventListener('click',()=>undoFromRouteOrder());
 syncRouteOrderActions();
 
 })();
