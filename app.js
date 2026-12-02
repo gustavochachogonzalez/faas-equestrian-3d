@@ -134,7 +134,7 @@ function autoOrder(){let nodes=courseObstacleNodes(),links=route.filter(n=>n.kin
 $('#autoOrder').onclick=autoOrder;
 const updateUIWithAssets=updateUI;updateUI=function(){updateUIWithAssets();renderAssets()};
 $('#addAsset').onclick=()=>$('#assetFileInput').click();
-$('#assetFileInput').onchange=e=>{let file=e.target.files?.[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{let name=prompt('Nombre del elemento',file.name)||file.name;let category=$('#assetCategory').value||'Referencia';let description=$('#assetDescription').value||'';let dimensions={width:+$('#assetWidth').value||null,height:+$('#assetHeight').value||null,depth:+$('#assetDepth').value||null};let material=$('#assetMaterial').value||'';let color=$('#assetColor')?.value||'#b07a4d';assets.push({id:uid(),name,category,description,dimensions,material,color,mime:file.type,src:reader.result,createdAt:new Date().toISOString(),futureAssetType:category.toLowerCase()});['assetDescription','assetWidth','assetHeight','assetDepth','assetMaterial'].forEach(id=>$('#'+id).value='');updateUI();status('Referencia añadida a la biblioteca')};reader.readAsDataURL(file)};
+$('#assetFileInput').onchange=e=>{let file=e.target.files?.[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{let name=prompt('Nombre del elemento',file.name)||file.name;let category=$('#assetCategory').value||'Referencia';let description=$('#assetDescription').value||'';let dimensions={width:+$('#assetWidth').value||null,height:+$('#assetHeight').value||null,depth:+$('#assetDepth').value||null};let material=$('#assetMaterial').value||'';let color=$('#assetColor')?.value||'#b07a4d';const asset={id:uid(),name,category,description,dimensions,material,color,mime:file.type,src:reader.result,createdAt:new Date().toISOString(),futureAssetType:category.toLowerCase()};assets.push(asset);persistGlobalReference(asset);['assetDescription','assetWidth','assetHeight','assetDepth','assetMaterial'].forEach(id=>$('#'+id).value='');updateUI();status('Referencia añadida a la biblioteca')};reader.readAsDataURL(file)};
 function drawObstacleAddons(o){(o.parts||[]).forEach(part=>{let r=o.rot*Math.PI/180,factor=part.width||1,dx=Math.cos(r)*o.width/2*factor,dy=Math.sin(r)*o.width/2*factor,depth=part.depthOffset||0,px=-Math.sin(r)*depth,py=Math.cos(r)*depth,z=part.z??o.height*.55,a=project(o.x+px-dx,o.y+py-dy,z),b=project(o.x+px+dx,o.y+py+dy,z);ctx.save();ctx.strokeStyle=part.color||'#f7f3e8';ctx.fillStyle=(part.color||'#f7f3e8')+'bb';ctx.lineWidth=Math.max(3,a.s*.18);if(['bar','support','rail'].includes(part.kind)){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}if(['panel','plank','door','filler','wall','decor'].includes(part.kind)){let ab=project(o.x+px-dx,o.y+py-dy,z+(part.height||o.height*.55)),bb=project(o.x+px+dx,o.y+py+dy,z+(part.height||o.height*.55));ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(bb.x,bb.y);ctx.lineTo(ab.x,ab.y);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore()})}
 function drawObstacleDecals(o){(o.decals||[]).forEach(d=>{if(!logoImages[d.id]&&typeof Image!=='undefined'){let image=new Image();image.onload=draw;image.src=d.src;logoImages[d.id]=image}let image=logoImages[d.id];if(!image||!image.complete)return;let r=o.rot*Math.PI/180,dx=o.width*.32,logoZ=Math.max(.2,o.height*(.42+(d.offsetY||0)*.25)),center=project(o.x+Math.cos(r)*(d.offsetX||0)*o.width,o.y+Math.sin(r)*(d.offsetX||0)*o.width,logoZ),w=Math.max(10,project(o.x+dx*Math.cos(r),o.y+dx*Math.sin(r),logoZ).x-project(o.x-dx*Math.cos(r),o.y-dx*Math.sin(r),logoZ).x)*(d.scale||1),h=Math.max(8,w*.42);ctx.save();ctx.globalAlpha=.95;ctx.translate(center.x,center.y);ctx.rotate((d.rotation||0)*Math.PI/180);ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore()})}
 const baseDrawJump=drawJump;drawJump=function(o){baseDrawJump(o);drawObstacleAddons(o);drawObstacleDecals(o)};
@@ -926,7 +926,7 @@ function projectPayload(){
   return {version:'1.0',arena:{width:W,length:H},objects,assets,sceneRefs,sceneObjects,route,execution:{speed:executionSpeed,color:executionColor,width:executionWidth,dash:executionDash},camera:{view,yaw:yaw*180/Math.PI,pitch:pitch*180/Math.PI,zoom}};
 }
 const PROJECT_DB_NAME='faas-project-library-v2';
-const PROJECT_DB_VERSION=1;
+const PROJECT_DB_VERSION=2;
 const PROJECT_STORE='projects';
 let projectDbPromise=null;
 function openProjectDatabase(){
@@ -934,7 +934,7 @@ function openProjectDatabase(){
   if(projectDbPromise)return projectDbPromise;
   projectDbPromise=new Promise((resolve,reject)=>{
     const req=indexedDB.open(PROJECT_DB_NAME,PROJECT_DB_VERSION);
-    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(PROJECT_STORE))db.createObjectStore(PROJECT_STORE,{keyPath:'id'})};
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(PROJECT_STORE))db.createObjectStore(PROJECT_STORE,{keyPath:'id'});if(!db.objectStoreNames.contains(REFERENCE_STORE))db.createObjectStore(REFERENCE_STORE,{keyPath:'id'})};
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('No se pudo abrir la biblioteca'));
   });
   return projectDbPromise;
@@ -1333,5 +1333,62 @@ renderAssets=function(){
     card.ondblclick=e=>{e.preventDefault();openPreview(item)};
   });
 }
+
+/* FAAS GLOBAL REFERENCES + ROUTE DELETE */
+const REFERENCE_STORE='references';
+function referenceDbRequest(mode,action){
+  return openProjectDatabase().then(db=>new Promise((resolve,reject)=>{
+    const tx=db.transaction(REFERENCE_STORE,mode),store=tx.objectStore(REFERENCE_STORE),req=action(store);
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Error de biblioteca de referencias'));
+  }));
+}
+async function persistGlobalReference(asset){
+  if(!asset?.id)return;
+  try{await referenceDbRequest('readwrite',store=>store.put(JSON.parse(JSON.stringify(asset))))}catch(e){}
+}
+async function restoreGlobalReferenceLibrary(){
+  try{
+    const indexed=await referenceDbRequest('readonly',store=>store.getAll());
+    const legacy=JSON.parse(localStorage.getItem('faas_reference_assets_v1')||'[]');
+    const all=[...(Array.isArray(indexed)?indexed:[]),...(Array.isArray(legacy)?legacy:[])];
+    const seen=new Set((assets||[]).map(a=>a.id));
+    for(const asset of all){
+      if(!asset?.id)continue;
+      if(!seen.has(asset.id)){assets.push(asset);seen.add(asset.id)}
+      if(!indexed?.some(a=>a?.id===asset.id))await persistGlobalReference(asset);
+    }
+    renderAssets();status('Biblioteca de referencias global disponible');
+  }catch(e){}
+}
+function removeSelectedRouteEntry(){
+  if(!routeSelection){status('Selecciona un elemento del orden del recorrido');return}
+  const removed=routeSelection;
+  history();
+  route=route.filter(n=>n!==removed);
+  routeSelection=null;
+  updateUI();draw();
+  status('Elemento eliminado del orden del recorrido');
+}
+const routeRendererBeforeDelete=renderEnhancedRouteList;
+renderEnhancedRouteList=function(){
+  routeRendererBeforeDelete();
+  document.querySelectorAll('#routeList [data-route-index]').forEach((entry,index)=>{
+    const actions=entry.querySelector('.route-entry-actions');
+    if(!actions||actions.querySelector('.route-delete-btn'))return;
+    const del=document.createElement('button');
+    del.className='btn route-order-btn route-delete-btn';
+    del.textContent='×';del.title='Eliminar del orden del recorrido';
+    del.onclick=e=>{e.stopPropagation();routeSelection=route[index];removeSelectedRouteEntry()};
+    actions.appendChild(del);
+  });
+};
+const updateUIBeforeGlobalReferences=updateUI;
+updateUI=function(){updateUIBeforeGlobalReferences();renderEnhancedRouteList()};
+const resetProjectBeforeGlobalReferences=resetProject;
+resetProject=function(){resetProjectBeforeGlobalReferences();void restoreGlobalReferenceLibrary()};
+const applyProjectPayloadBeforeGlobalReferences=applyProjectPayload;
+applyProjectPayload=async function(data){await applyProjectPayloadBeforeGlobalReferences(data);await restoreGlobalReferenceLibrary()};
+$('#fileInput')?.addEventListener('change',()=>setTimeout(()=>void restoreGlobalReferenceLibrary(),0));
+void restoreGlobalReferenceLibrary();
 
 })();
