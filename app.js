@@ -1761,6 +1761,7 @@ function faasStartConnectedPlayback(){
   if(!built||built.length<=0){status('No se pudo construir la trayectoria conectada');return false}
   cancelAnimationFrame(zenRaf);
   zenPaths=[built];zenPaths[0].start=0;zenTotal=built.length;
+  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y]),continuous:true});
   view='top';$('#camPill').textContent='Cámara: Cenital';
   selected=null;selectedScene=null;routeSelection=null;
   zenDistance=0;zenLast=null;zenActive=true;zenPaused=false;
