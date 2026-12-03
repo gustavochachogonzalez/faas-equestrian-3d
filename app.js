@@ -1507,4 +1507,99 @@ const faasUpdateUIBeforeTransformFix=updateUI;
 updateUI=function(){faasUpdateUIBeforeTransformFix();faasBindTransformControls()};
 faasBindTransformControls();
 
+/* FAAS CONTINUOUS ROUTE · conecta líneas, curvas y círculos en una sola trayectoria */
+let faasRouteContinuous=false;
+const faasBaseAllRoutePoints=allRoutePoints;
+function faasNodeShape(n){
+  if(!n)return[];
+  if(n.kind==='line'||n.kind==='circle')return nodePoints(n);
+  if(n.kind==='curve'||n.kind==='connection')return catmull(nodePoints(n),24);
+  if(n.kind==='obstacle'){
+    const o=objects.find(x=>x.id===n.objectId);
+    return[o?{x:o.x,y:o.y}:{x:n.x,y:n.y}];
+  }
+  if(n.kind==='sceneObject'){
+    const o=sceneObjects.find(x=>x.id===n.objectId);
+    return[o?{x:o.x,y:o.y}:{x:n.x||0,y:n.y||0}];
+  }
+  if(n.kind==='point'||n.kind==='courseControl')return[{x:n.x,y:n.y}];
+  return[];
+}
+function faasContinuousRoutePoints(){
+  const out=[];
+  route.forEach(n=>{
+    const shape=faasNodeShape(n);
+    shape.forEach(p=>{
+      if(!p)return;
+      const last=out.at(-1);
+      if(!last||Math.hypot(last.x-p.x,last.y-p.y)>0.001)out.push({x:p.x,y:p.y});
+    });
+  });
+  return out;
+}
+allRoutePoints=function(){
+  return faasRouteContinuous?faasContinuousRoutePoints():faasBaseAllRoutePoints();
+};
+function faasGeometrySequence(){
+  return route.filter(n=>['line','curve','circle','connection'].includes(n.kind));
+}
+function faasConnectSequence(){
+  const sequence=faasGeometrySequence();
+  if(sequence.length<2){
+    status('Añade al menos dos figuras al orden del recorrido');
+    return false;
+  }
+  history();
+  sequence.forEach((n,i)=>{
+    n.continuity=true;
+    n.continuityIndex=i;
+    n.continuityNextId=sequence[i+1]?.id||null;
+  });
+  faasRouteContinuous=true;
+  routeSelection=sequence[0];
+  selected=null;
+  updateUI();draw();
+  status('Recorrido conectado: transición continua entre todas las figuras');
+  return true;
+}
+const faasBaseConnectButtonHandler=$('#connectMode').onclick;
+$('#connectMode').onclick=()=>{
+  if(faasGeometrySequence().length>=2){
+    faasConnectSequence();
+    $('#connectMode').classList.add('active');
+    setMode('recorrido conectado');
+    return;
+  }
+  if(faasBaseConnectButtonHandler)faasBaseConnectButtonHandler();
+};
+const faasBaseStartExecution=startExecution;
+startExecution=function(){
+  if(faasRouteContinuous){
+    const pts=allRoutePoints();
+    if(pts.length<2){status('El recorrido conectado necesita al menos dos puntos');return}
+    executionQueue=[{kind:'courseRun',id:'continuous-course',color:executionColor,width:executionWidth,dash:executionDash}];
+    executionIndex=0;executionProgress=0;executionRunning=true;anim=false;
+    $('#play').textContent='⏸ Pausar';
+    status('Ejecución continua iniciada desde el comienzo');
+    return;
+  }
+  faasBaseStartExecution();
+};
+const faasBaseSnapshot=snapshot;
+snapshot=function(){
+  const data=JSON.parse(faasBaseSnapshot());
+  data.routeContinuous=faasRouteContinuous;
+  return JSON.stringify(data);
+};
+const faasBaseRestore=restore;
+restore=function(s){
+  try{faasRouteContinuous=!!JSON.parse(s).routeContinuous}catch(e){faasRouteContinuous=false}
+  faasBaseRestore(s);
+};
+const faasBaseResetProject=resetProject;
+resetProject=function(){
+  faasRouteContinuous=false;
+  faasBaseResetProject();
+};
+
 })();
