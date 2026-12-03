@@ -1602,4 +1602,74 @@ resetProject=function(){
   faasBaseResetProject();
 };
 
+/* FAAS CONTINUOUS EXECUTION FINAL FIX · preserve styles and restore controls */
+faasConnectSequence=function(){
+  const sequence=faasGeometrySequence();
+  if(sequence.length<2){
+    status('Añade al menos dos figuras al orden del recorrido');
+    return false;
+  }
+  history();
+  sequence.forEach((n,i)=>{
+    n.continuity=true;
+    n.continuityIndex=i;
+    n.continuityNextId=sequence[i+1]?.id||null;
+  });
+  faasRouteContinuous=true;
+  connectMode=false;
+  $('#connectMode').classList.remove('active');
+  $('#connectMode').textContent='Conectar';
+  setMode('seleccionar');
+  updateUI();draw();
+  status('Recorrido conectado sin cambiar colores ni estilos');
+  return true;
+};
+const faasDrawRouteBeforeContinuousStyleFix=drawRoute;
+drawRoute=function(){
+  if(faasRouteContinuous){
+    return;
+  }
+  faasDrawRouteBeforeContinuousStyleFix();
+};
+const faasZenBuildBeforeContinuousFix=zenBuild;
+zenBuild=function(){
+  if(!faasRouteContinuous){
+    faasZenBuildBeforeContinuousFix();
+    return;
+  }
+  const pts=faasContinuousRoutePoints();
+  const smooth=pts.length>1?catmull(pts,18):pts;
+  const built= smooth.length>1?zenMakePath(smooth):null;
+  zenPaths=built?[built]:[];
+  zenTotal=zenPaths.reduce((sum,p)=>sum+p.length,0);
+  if(zenPaths[0])zenPaths[0].start=0;
+  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y]),continuous:true});
+};
+const faasZenStartBeforeContinuousFix=startExecution;
+startExecution=function(){
+  if(!faasRouteContinuous){
+    faasZenStartBeforeContinuousFix();
+    return;
+  }
+  if(horseSettings.enabled&&!horseReady){
+    status('Espera a que cargue la imagen del caballo');
+    return;
+  }
+  cancelAnimationFrame(zenRaf);
+  zenBuild();
+  if(!zenTotal){
+    status('El recorrido conectado no tiene una trayectoria válida');
+    return;
+  }
+  if(cinematicRunning)stopCinematic();
+  view='top';$('#camPill').textContent='Cámara: Cenital';
+  selected=null;selectedScene=null;routeSelection=null;
+  zenDistance=0;zenLast=null;zenActive=true;zenPaused=false;
+  executionRunning=true;executionProgress=0;anim=false;
+  $('#play').textContent='⏸ Pausar';
+  if(innerWidth<=900){$('#leftPanel').classList.remove('show');$('#rightPanel').classList.remove('show');resize()}
+  status('Ejecución continua iniciada desde el comienzo');
+  draw();zenRaf=requestAnimationFrame(zenFrame);
+};
+
 })();
