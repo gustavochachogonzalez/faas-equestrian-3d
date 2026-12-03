@@ -1672,4 +1672,67 @@ startExecution=function(){
   draw();zenRaf=requestAnimationFrame(zenFrame);
 };
 
+/* FAAS CONNECT BUTTON + EXECUTION GUARANTEE */
+function faasResetConnectButton(){
+  const b=$('#connectMode');
+  if(!b)return;
+  b.disabled=false;
+  b.classList.remove('active');
+  b.textContent='Conectar';
+}
+const faasConnectSequenceBeforeButtonGuarantee=faasConnectSequence;
+faasConnectSequence=function(){
+  const ok=faasConnectSequenceBeforeButtonGuarantee();
+  if(ok){
+    connectMode=false;
+    const b=$('#connectMode');
+    if(b){
+      b.classList.remove('active');
+      b.disabled=true;
+      b.textContent='✓ Conectado';
+      b.title='El recorrido ya está conectado. Se habilita al crear o cargar un nuevo recorrido.';
+    }
+    setMode('seleccionar');
+    draw();
+  }
+  return ok;
+};
+const faasStartExecutionBeforeGuarantee=startExecution;
+startExecution=function(){
+  if(!faasRouteContinuous){
+    faasStartExecutionBeforeGuarantee();
+    return;
+  }
+  cancelAnimationFrame(zenRaf);
+  zenBuild();
+  if(!zenTotal){
+    status('El recorrido conectado no tiene puntos válidos');
+    return;
+  }
+  if(cinematicRunning)stopCinematic();
+  view='top';$('#camPill').textContent='Cámara: Cenital';
+  selected=null;selectedScene=null;routeSelection=null;
+  zenDistance=0;zenLast=null;zenActive=true;zenPaused=false;
+  executionRunning=true;executionProgress=0;anim=false;
+  $('#play').textContent='⏸ Pausar';
+  status('Ejecución iniciada desde el comienzo');
+  draw();
+  zenRaf=requestAnimationFrame(zenFrame);
+};
+const faasResetProjectBeforeButtonGuarantee=resetProject;
+resetProject=function(){
+  faasResetProjectBeforeButtonGuarantee();
+  faasResetConnectButton();
+};
+const faasRestoreBeforeButtonGuarantee=restore;
+restore=function(s){
+  faasRestoreBeforeButtonGuarantee(s);
+  if(faasRouteContinuous){
+    const b=$('#connectMode');
+    if(b){b.disabled=true;b.classList.remove('active');b.textContent='✓ Conectado'}
+  }else{
+    faasResetConnectButton();
+  }
+};
+
 })();
