@@ -1735,4 +1735,58 @@ restore=function(s){
   }
 };
 
+/* FAAS GUARANTEED CONNECTED PLAYBACK · independent execution clock */
+function faasConnectedFrame(now){
+  zenRaf=0;
+  if(!executionRunning||!zenActive)return;
+  if(zenLast!==null){
+    const duration=Math.max(1,Number(horseSettings.duration)||40);
+    zenDistance=Math.min(zenTotal,zenDistance+(now-zenLast)/1000*zenTotal/duration);
+  }
+  zenLast=now;
+  executionProgress=zenTotal?zenDistance/zenTotal:0;
+  if(zenDistance>=zenTotal){
+    executionRunning=false;zenPaused=false;zenLast=null;
+    $('#play').textContent='▶ Repetir';
+    status('Recorrido conectado terminado');
+  }
+  draw();
+  if(executionRunning)zenRaf=requestAnimationFrame(faasConnectedFrame);
+}
+function faasStartConnectedPlayback(){
+  const raw=faasContinuousRoutePoints();
+  if(raw.length<2){status('El recorrido conectado no tiene suficientes puntos');return false}
+  const shape=catmull(raw,18);
+  const built=zenMakePath(shape);
+  if(!built||built.length<=0){status('No se pudo construir la trayectoria conectada');return false}
+  cancelAnimationFrame(zenRaf);
+  zenPaths=[built];zenPaths[0].start=0;zenTotal=built.length;
+  view='top';$('#camPill').textContent='Cámara: Cenital';
+  selected=null;selectedScene=null;routeSelection=null;
+  zenDistance=0;zenLast=null;zenActive=true;zenPaused=false;
+  executionProgress=0;executionRunning=true;anim=false;
+  $('#play').textContent='⏸ Pausar';
+  status('Ejecución iniciada desde el comienzo');
+  draw();zenRaf=requestAnimationFrame(faasConnectedFrame);
+  return true;
+}
+const faasPlayHandlerBeforeGuaranteedPlayback=$('#play').onclick;
+$('#play').onclick=()=>{
+  if(!faasRouteContinuous){
+    if(faasPlayHandlerBeforeGuaranteedPlayback)faasPlayHandlerBeforeGuaranteedPlayback();
+    return;
+  }
+  if(recordingExecution){status('Grabación en curso; espera al final del recorrido');return}
+  if(executionRunning){
+    executionRunning=false;zenPaused=true;cancelAnimationFrame(zenRaf);zenLast=null;
+    $('#play').textContent='▶ Continuar';draw();return;
+  }
+  if(zenPaused){
+    executionRunning=true;zenPaused=false;zenLast=null;
+    $('#play').textContent='⏸ Pausar';zenRaf=requestAnimationFrame(faasConnectedFrame);
+  }else{
+    faasStartConnectedPlayback();
+  }
+};
+
 })();
