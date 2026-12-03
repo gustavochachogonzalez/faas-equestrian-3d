@@ -1643,7 +1643,7 @@ zenBuild=function(){
   zenPaths=built?[built]:[];
   zenTotal=zenPaths.reduce((sum,p)=>sum+p.length,0);
   if(zenPaths[0])zenPaths[0].start=0;
-  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y]),continuous:true});
+  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y])});
 };
 const faasZenStartBeforeContinuousFix=startExecution;
 startExecution=function(){
@@ -1761,7 +1761,7 @@ function faasStartConnectedPlayback(){
   if(!built||built.length<=0){status('No se pudo construir la trayectoria conectada');return false}
   cancelAnimationFrame(zenRaf);
   zenPaths=[built];zenPaths[0].start=0;zenTotal=built.length;
-  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y]),continuous:true});
+  zenSignature=JSON.stringify({route,objects:objects.map(o=>[o.id,o.x,o.y])});
   view='top';$('#camPill').textContent='Cámara: Cenital';
   selected=null;selectedScene=null;routeSelection=null;
   zenDistance=0;zenLast=null;zenActive=true;zenPaused=false;
