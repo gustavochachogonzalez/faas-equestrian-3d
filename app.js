@@ -1789,4 +1789,25 @@ $('#play').onclick=()=>{
   }
 };
 
+/* FAAS PLAY FALLBACK · execute any existing geometric sequence */
+const faasGuaranteedPlayHandler=$('#play').onclick;
+$('#play').onclick=()=>{
+  const hasGeometry=faasGeometrySequence().length>=2;
+  if(!faasRouteContinuous&&hasGeometry)faasRouteContinuous=true;
+  if(!faasRouteContinuous){
+    if(faasGuaranteedPlayHandler)faasGuaranteedPlayHandler();
+    return;
+  }
+  if(recordingExecution){status('Grabación en curso; espera al final del recorrido');return}
+  if(executionRunning){
+    executionRunning=false;zenPaused=true;cancelAnimationFrame(zenRaf);zenLast=null;
+    $('#play').textContent='▶ Continuar';draw();return;
+  }
+  if(zenPaused){
+    executionRunning=true;zenPaused=false;zenLast=null;
+    $('#play').textContent='⏸ Pausar';zenRaf=requestAnimationFrame(faasConnectedFrame);return;
+  }
+  faasStartConnectedPlayback();
+};
+
 })();
