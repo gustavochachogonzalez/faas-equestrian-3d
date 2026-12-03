@@ -1443,4 +1443,68 @@ $('#routeRemoveSelected')?.addEventListener('click',()=>removeSelectedRouteEntry
 $('#routeUndo')?.addEventListener('click',()=>undoFromRouteOrder());
 syncRouteOrderActions();
 
+/* FAAS TRANSFORM CONTROLS FINAL FIX · persistent Safari/iPad bindings */
+function faasTransformAngle(){
+  const el=$('#rotationAngle');
+  const raw=el?Number(el.value):90;
+  return Number.isFinite(raw)&&raw!==0?raw:90;
+}
+function faasInvertSelectedReliable(){
+  const target=selectedScene||selected||routeSelection;
+  if(!target){status('Selecciona un elemento antes de invertirlo');return}
+  history();
+  if(selectedScene){
+    selectedScene.flipX=!selectedScene.flipX;
+    selectedScene.rotation=((selectedScene.rotation||0)+180)%360;
+  }else if(selected){
+    selected.rot=(selected.rot||0)+180;
+  }else{
+    invertRouteNode(routeSelection);
+  }
+  updateUI();draw();status('Elemento seleccionado invertido');
+}
+function faasRotateSelectedReliable(){
+  const target=selectedScene||selected||routeSelection;
+  if(!target){status('Selecciona un elemento antes de rotarlo');return}
+  const deg=faasTransformAngle();
+  history();
+  if(selectedScene)selectedScene.rotation=(selectedScene.rotation||0)+deg;
+  else if(selected)selected.rot=(selected.rot||0)+deg;
+  else rotateRouteNode(routeSelection,deg,false);
+  updateUI();draw();status('Elemento seleccionado rotado '+deg+'°');
+}
+function faasRotateProjectReliable(){
+  const deg=faasTransformAngle();
+  history();
+  objects.forEach(o=>{
+    const p=rotatePointAround(o,W/2,H/2,deg);
+    o.x=p.x;o.y=p.y;o.rot=(o.rot||0)+deg;
+  });
+  sceneObjects.forEach(o=>{
+    const p=rotatePointAround(o,W/2,H/2,deg);
+    o.x=p.x;o.y=p.y;o.rotation=(o.rotation||0)+deg;
+  });
+  route.forEach(n=>rotateRouteNode(n,deg,true));
+  updateUI();draw();status('Proyecto completo rotado '+deg+'°');
+}
+function faasBindTransformControls(){
+  const invert=$('#invertSelected'),rotate=$('#rotateSelected'),project=$('#rotateProject'),angle=$('#rotationAngle'),value=$('#rotationValue');
+  if(angle){
+    if(!angle.dataset.faasDefault){angle.value='90';angle.dataset.faasDefault='1';if(value)value.textContent='90°'}
+    angle.oninput=()=>{if(value)value.textContent=angle.value+'°'};
+  }
+  if(invert)invert.onclick=faasInvertSelectedReliable;
+  if(rotate)rotate.onclick=()=>{
+    faasRotateSelectedReliable();
+    if(angle){angle.value='90';if(value)value.textContent='90°'}
+  };
+  if(project)project.onclick=()=>{
+    faasRotateProjectReliable();
+    if(angle){angle.value='90';if(value)value.textContent='90°'}
+  };
+}
+const faasUpdateUIBeforeTransformFix=updateUI;
+updateUI=function(){faasUpdateUIBeforeTransformFix();faasBindTransformControls()};
+faasBindTransformControls();
+
 })();
