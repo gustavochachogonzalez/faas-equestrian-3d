@@ -1811,4 +1811,46 @@ $('#play').onclick=()=>{
   faasStartConnectedPlayback();
 };
 
+/* FAAS REMOVE CONNECT FEATURE · recorrido normal sin conexión forzada */
+function faasRemoveConnectFeature(){
+  const button=$('#connectMode');
+  if(button){
+    button.disabled=true;
+    button.style.display='none';
+    button.setAttribute('aria-hidden','true');
+    button.onclick=null;
+  }
+  connectMode=false;
+  geometryConnectMode=false;
+  geometryConnectSource=null;
+  connectionDraft=null;
+  faasRouteContinuous=false;
+}
+faasRemoveConnectFeature();
+
+const faasRestoreBeforeConnectRemoval=restore;
+restore=function(s){
+  faasRestoreBeforeConnectRemoval(s);
+  faasRemoveConnectFeature();
+};
+const faasResetBeforeConnectRemoval=resetProject;
+resetProject=function(){
+  faasResetBeforeConnectRemoval();
+  faasRemoveConnectFeature();
+};
+
+$('#play').onclick=()=>{
+  if(recordingExecution){status('Grabación en curso; espera al final del recorrido');return}
+  if(executionRunning){
+    executionRunning=false;
+    zenPaused=true;
+    cancelAnimationFrame(zenRaf);
+    zenLast=null;
+    $('#play').textContent='▶ Continuar';
+    draw();
+    return;
+  }
+  startExecution();
+};
+
 })();
