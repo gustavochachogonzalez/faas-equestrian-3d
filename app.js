@@ -1853,4 +1853,49 @@ $('#play').onclick=()=>{
   startExecution();
 };
 
+
+/* FAAS independent geometry rotation and reversible direction · 2026-12-10 */
+const faasPriorNodePoints=nodePoints;
+nodePoints=function(n){
+  if(n&&n.kind==='circle'){
+    const points=[],direction=n.reverseDirection?-1:1,phase=(Number(n.phaseAngle)||0)*Math.PI/180;
+    for(let i=0;i<=32;i++){const t=phase+direction*i/32*Math.PI*2;points.push({x:n.cx+Math.cos(t)*n.r,y:n.cy+Math.sin(t)*n.r})}
+    return points;
+  }
+  return faasPriorNodePoints(n);
+};
+const faasPriorInvertRouteNode=invertRouteNode;
+invertRouteNode=function(n){
+  if(n?.kind==='circle'){n.reverseDirection=!n.reverseDirection;return}
+  return faasPriorInvertRouteNode(n);
+};
+function faasRotateGeometry(degrees){
+  const n=lineNode();
+  if(!n){status('Selecciona primero una línea, curva o círculo');return}
+  history();
+  const angle=degrees*Math.PI/180;
+  if(n.kind==='circle'){n.phaseAngle=((Number(n.phaseAngle)||0)+degrees+360)%360}
+  else {
+    const pts=n.kind==='line'?[n.a,n.b]:n.points||[];
+    if(!pts.length)return;
+    const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cy=pts.reduce((v,p)=>v+p.y,0)/pts.length;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    pts.forEach(p=>{const x=p.x-cx,y=p.y-cy;p.x=cx+x*c-y*s;p.y=cy+x*s+y*c});
+  }
+  updateUI();draw();status('Elemento seleccionado rotado '+degrees+'°; pista sin cambios');
+}
+function faasAddGeometryControls(){
+  const box=$('#lineInspector');
+  if(!box||$('#faasGeometryControls'))return;
+  const controls=document.createElement('div');
+  controls.id='faasGeometryControls';
+  controls.className='card';
+  controls.innerHTML='<strong>Rotación y sentido del elemento</strong><div class="row" style="margin-top:8px"><button class="btn" id="faasRotateLeft">↶ 15°</button><button class="btn" id="faasRotateRight">↷ 15°</button></div><button class="btn" id="faasReverseDirection" style="width:100%;margin-top:8px">⇄ Invertir sentido</button><p class="tiny">Solo afecta la geometría seleccionada; no gira la cámara ni la pista.</p>';
+  box.appendChild(controls);
+  $('#faasRotateLeft').onclick=()=>faasRotateGeometry(-15);
+  $('#faasRotateRight').onclick=()=>faasRotateGeometry(15);
+  $('#faasReverseDirection').onclick=()=>{const n=lineNode();if(!n){status('Selecciona un elemento del recorrido');return}history();invertRouteNode(n);updateUI();draw();status('Sentido invertido: puedes volver a invertirlo')};
+}
+faasAddGeometryControls();
+
 })();
