@@ -1898,4 +1898,35 @@ function faasAddGeometryControls(){
 }
 faasAddGeometryControls();
 
+
+/* FAAS selected-element mirror · 2026-12-10 */
+function faasMirrorSelected(axis){
+  const n=lineNode();
+  if(!n){status('Selecciona una línea, curva o círculo para aplicar espejo');return}
+  if(!['line','curve','connection','circle'].includes(n.kind))return;
+  const pts=n.kind==='line'?[n.a,n.b]:n.kind==='circle'?[]:(n.points||[]);
+  if(n.kind!=='circle'&&!pts.length){status('No hay puntos para reflejar');return}
+  history();
+  if(n.kind==='circle'){
+    // A perfect circle is unchanged geometrically by reflection; its travel direction reverses.
+    n.reverseDirection=!n.reverseDirection;
+  }else{
+    const values=pts.map(p=>axis==='horizontal'?p.x:p.y);
+    const center=(Math.min(...values)+Math.max(...values))/2;
+    pts.forEach(p=>{if(axis==='horizontal')p.x=2*center-p.x;else p.y=2*center-p.y});
+  }
+  updateUI();draw();status('Espejo aplicado solo al elemento seleccionado');
+}
+function faasInstallMirrorControls(){
+  const box=$('#lineInspector');
+  if(!box||$('#faasMirrorControls'))return;
+  const section=document.createElement('div');
+  section.id='faasMirrorControls';section.className='card';
+  section.innerHTML='<strong>Modo espejo · elemento seleccionado</strong><p class="tiny">Refleja solo esta figura respecto de su centro. No duplica ni modifica la pista.</p><div class="row"><button class="btn" id="faasMirrorHorizontal">↔ Espejo izquierda/derecha</button><button class="btn" id="faasMirrorVertical">↕ Espejo arriba/abajo</button></div>';
+  box.appendChild(section);
+  $('#faasMirrorHorizontal').onclick=()=>faasMirrorSelected('horizontal');
+  $('#faasMirrorVertical').onclick=()=>faasMirrorSelected('vertical');
+}
+faasInstallMirrorControls();
+
 })();
