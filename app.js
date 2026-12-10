@@ -1929,4 +1929,39 @@ function faasInstallMirrorControls(){
 }
 faasInstallMirrorControls();
 
+
+/* FAAS selected direction inversion regression fix · 2026-12-10 */
+function faasInvertSelectedDirectionOnly(){
+  // Prefer the selected route geometry over stale obstacle/image selections.
+  const n=lineNode();
+  if(n){
+    history();
+    if(n.kind==='circle'){
+      n.reverseDirection=!n.reverseDirection;
+      n.direction=n.reverseDirection?'reverse':'forward';
+    }else if(n.kind==='line'){
+      const first=n.a;n.a=n.b;n.b=first;
+    }else if(Array.isArray(n.points)){
+      n.points.reverse();
+    }
+    updateUI();draw();
+    status('Entrada y salida del elemento intercambiadas; trazado conservado');
+    return;
+  }
+  if(routeSelection?.kind==='point'){
+    history();
+    routeSelection.marker=routeSelection.marker==='start'?'finish':routeSelection.marker==='finish'?'start':routeSelection.marker;
+    updateUI();draw();status('Marcador seleccionado invertido');return;
+  }
+  status('Selecciona una línea, curva o círculo para invertir su recorrido');
+}
+const faasUIBeforeSelectedDirectionFix=updateUI;
+updateUI=function(){
+  faasUIBeforeSelectedDirectionFix();
+  const button=$('#invertSelected');
+  if(button)button.onclick=faasInvertSelectedDirectionOnly;
+};
+const faasSelectedInvertButton=$('#invertSelected');
+if(faasSelectedInvertButton)faasSelectedInvertButton.onclick=faasInvertSelectedDirectionOnly;
+
 })();
